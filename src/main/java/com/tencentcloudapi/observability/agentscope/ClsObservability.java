@@ -4,6 +4,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
+import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporterBuilder;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.resources.Resource;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -21,8 +22,9 @@ import java.time.Duration;
  * <ol>
  *     <li>Resolve {@link ClsConfig} (builder args / env vars / {@code .env})</li>
  *     <li>Build a standard {@link OtlpHttpSpanExporter} pointed at CLS's OTLP/HTTP
- *         trace endpoint, authenticated with an HTTP Basic {@code Authorization}
- *         header and routed with a {@code topic_id} header</li>
+ *         trace endpoint, authenticated with an {@code x-cls-apikey} header
+ *         (API Key) or an HTTP Basic {@code Authorization} header
+ *         (SecretId/SecretKey), and routed with a {@code topic_id} header</li>
  *     <li>Assemble a {@link SdkTracerProvider} with a {@link BatchSpanProcessor}</li>
  *     <li>Register it as the process-wide {@code GlobalOpenTelemetry}</li>
  *     <li>Register a JVM shutdown hook to flush pending spans</li>
@@ -80,12 +82,20 @@ public final class ClsObservability {
 
     /** Install with an explicit {@link ClsConfig} and register it globally. */
     public static ClsObservability install(ClsConfig config) {
-        SpanExporter exporter = OtlpHttpSpanExporter.builder()
+        OtlpHttpSpanExporterBuilder exporterBuilder = OtlpHttpSpanExporter.builder()
                 .setEndpoint(config.otlpTracesUrl())
-                .addHeader("Authorization", config.authorizationHeader())
                 .addHeader("topic_id", config.topicId())
-                .setTimeout(Duration.ofSeconds(10))
-                .build();
+                .setTimeout(Duration.ofSeconds(10));
+        // An API Key takes precedence and replaces the Basic auth header.
+        if (config.usesApiKey()) {
+            exporterBuilder.addHeader("x-cls-apikey", config.apiKey());
+            if (config.endpoint().regionMatches(true, 0, "http://", 0, 7)) {
+                LOG.warn("CLS endpoint is http://, the API key will be sent in plaintext");
+            }
+        } else {
+            exporterBuilder.addHeader("Authorization", config.authorizationHeader());
+        }
+        SpanExporter exporter = exporterBuilder.build();
 
         Resource resource = Resource.getDefault().merge(
                 Resource.create(Attributes.builder()
@@ -133,10 +143,11 @@ public final class ClsObservability {
         }, "cls-observability-v2-shutdown"));
 
         LOG.info("CLS observability (v2, OTLP/HTTP) installed for AgentScope Java "
-                        + "(service={}, endpoint={}, topic={}, frameworkModelCalls={}, "
+                        + "(service={}, endpoint={}, topic={}, auth={}, frameworkModelCalls={}, "
                         + "schedulerPropagation={}, formatSpans={}). "
                         + "Add ClsObservability.newTracingMiddleware() to your agent.",
                 config.serviceName(), config.otlpTracesUrl(), config.topicId(),
+                config.usesApiKey() ? "apikey" : "basic",
                 frameworkCallsCaptured ? "captured" : "off",
                 (frameworkCallsCaptured && config.propagateAcrossSchedulers()) ? "on" : "off",
                 (frameworkCallsCaptured && config.captureFormatCalls()) ? "on" : "off");
