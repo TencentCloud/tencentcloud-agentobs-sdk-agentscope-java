@@ -21,16 +21,25 @@ import java.util.Map;
  *         variables are never overridden by the file.</li>
  * </ol>
  *
- * <p>The same four fields ({@code endpoint}/{@code topicId}/{@code secretId}/
+ * <p>The same fields ({@code endpoint}/{@code topicId}/{@code secretId}/
  * {@code secretKey}) that the CLS-native SDK uses are reused here: with OTLP,
  * {@code secretId}/{@code secretKey} become the HTTP Basic {@code Authorization}
  * header and {@code topicId} becomes the {@code topic_id} header.
+ *
+ * <p>An {@code apiKey} ({@code CLS_API_KEY}) takes precedence over
+ * {@code secretId}/{@code secretKey}: when set, it is sent as the
+ * {@code x-cls-apikey} header and no {@code Authorization} header is sent.
  */
 public final class ClsConfig {
 
     /** Environment variable names. */
     public static final String ENV_ENDPOINT = "CLS_ENDPOINT";
     public static final String ENV_TOPIC_ID = "CLS_TOPIC_ID";
+    /**
+     * CLS API Key. Takes precedence over {@link #ENV_SECRET_ID} /
+     * {@link #ENV_SECRET_KEY}; sent as the {@code x-cls-apikey} header.
+     */
+    public static final String ENV_API_KEY = "CLS_API_KEY";
     public static final String ENV_SECRET_ID = "CLS_SECRET_ID";
     public static final String ENV_SECRET_KEY = "CLS_SECRET_KEY";
     public static final String ENV_SERVICE_NAME = "CLS_SERVICE_NAME";
@@ -61,6 +70,7 @@ public final class ClsConfig {
 
     private final String endpoint;
     private final String topicId;
+    private final String apiKey;
     private final String secretId;
     private final String secretKey;
     private final String serviceName;
@@ -71,12 +81,13 @@ public final class ClsConfig {
     private final boolean propagateAcrossSchedulers;
     private final boolean captureFormatCalls;
 
-    private ClsConfig(String endpoint, String topicId, String secretId, String secretKey,
-                      String serviceName, String source, int batchSize, boolean debug,
-                      boolean captureFrameworkModelCalls, boolean propagateAcrossSchedulers,
-                      boolean captureFormatCalls) {
+    private ClsConfig(String endpoint, String topicId, String apiKey, String secretId,
+                      String secretKey, String serviceName, String source, int batchSize,
+                      boolean debug, boolean captureFrameworkModelCalls,
+                      boolean propagateAcrossSchedulers, boolean captureFormatCalls) {
         this.endpoint = endpoint;
         this.topicId = topicId;
+        this.apiKey = apiKey;
         this.secretId = secretId;
         this.secretKey = secretKey;
         this.serviceName = serviceName;
@@ -94,6 +105,20 @@ public final class ClsConfig {
 
     public String topicId() {
         return topicId;
+    }
+
+    /** CLS API Key, or an empty string when SecretId/SecretKey are used. */
+    public String apiKey() {
+        return apiKey;
+    }
+
+    /**
+     * Whether uploads authenticate with {@link #apiKey()} rather than
+     * {@code secretId}/{@code secretKey}. When true no {@code Authorization}
+     * header is sent.
+     */
+    public boolean usesApiKey() {
+        return !apiKey.isEmpty();
     }
 
     public String secretId() {
@@ -195,6 +220,7 @@ public final class ClsConfig {
     public static final class Builder {
         private String endpoint;
         private String topicId;
+        private String apiKey;
         private String secretId;
         private String secretKey;
         private String serviceName;
@@ -212,6 +238,16 @@ public final class ClsConfig {
 
         public Builder topicId(String topicId) {
             this.topicId = topicId;
+            return this;
+        }
+
+        /**
+         * CLS API Key. Takes precedence over {@link #secretId}/{@link #secretKey}:
+         * when set it is sent as the {@code x-cls-apikey} header and no
+         * {@code Authorization} header is sent.
+         */
+        public Builder apiKey(String apiKey) {
+            this.apiKey = apiKey;
             return this;
         }
 
@@ -282,9 +318,10 @@ public final class ClsConfig {
         /**
          * Resolve the final configuration.
          *
-         * @throws IllegalStateException when any required field
-         *     ({@code endpoint}/{@code topicId}/{@code secretId}/{@code secretKey})
-         *     is missing, listing exactly which ones.
+         * @throws IllegalStateException when a required field is missing —
+         *     {@code endpoint}, {@code topicId}, and either {@code apiKey} or
+         *     {@code secretId} + {@code secretKey} — listing exactly which ones,
+         *     or when the API Key is malformed.
          */
         public ClsConfig build() {
             Map<String, String> envFile = loadEnvFile();
@@ -292,6 +329,7 @@ public final class ClsConfig {
             String resolvedEndpoint = normalizeEndpoint(
                     resolve(endpoint, ENV_ENDPOINT, envFile, ""));
             String resolvedTopicId = resolve(topicId, ENV_TOPIC_ID, envFile, "");
+            String resolvedApiKey = resolve(apiKey, ENV_API_KEY, envFile, "").trim();
             String resolvedSecretId = resolve(secretId, ENV_SECRET_ID, envFile, "");
             String resolvedSecretKey = resolve(secretKey, ENV_SECRET_KEY, envFile, "");
             String resolvedServiceName = resolve(serviceName, ENV_SERVICE_NAME, envFile,
@@ -354,21 +392,35 @@ public final class ClsConfig {
             if (resolvedTopicId.isEmpty()) {
                 missing.append("\n    ").append(ENV_TOPIC_ID);
             }
-            if (resolvedSecretId.isEmpty()) {
-                missing.append("\n    ").append(ENV_SECRET_ID);
+            // Auth precedence: API Key > SecretId + SecretKey. The key travels
+            // verbatim in a header, so a malformed one is rejected (without echoing
+            // it) rather than silently falling back to the secrets.
+            if (!resolvedApiKey.isEmpty() && !isValidApiKey(resolvedApiKey)) {
+                throw new IllegalStateException(
+                        ENV_API_KEY + " must not contain whitespace or control characters");
             }
-            if (resolvedSecretKey.isEmpty()) {
-                missing.append("\n    ").append(ENV_SECRET_KEY);
+            boolean hasSecrets = !resolvedSecretId.isEmpty() && !resolvedSecretKey.isEmpty();
+            if (resolvedApiKey.isEmpty() && !hasSecrets) {
+                if (resolvedSecretId.isEmpty() && resolvedSecretKey.isEmpty()) {
+                    missing.append("\n    ").append(ENV_API_KEY).append(" (or ")
+                            .append(ENV_SECRET_ID).append(" + ")
+                            .append(ENV_SECRET_KEY).append(")");
+                } else {
+                    // A half-filled pair: name the one that is absent.
+                    missing.append("\n    ")
+                            .append(resolvedSecretId.isEmpty() ? ENV_SECRET_ID : ENV_SECRET_KEY);
+                }
             }
             if (missing.length() > 0) {
                 throw new IllegalStateException(
                         "CLS configuration incomplete, missing required field(s):" + missing
                                 + "\n\n  Provide them via one of:\n"
                                 + "    1. Environment variables: export CLS_ENDPOINT=... "
-                                + "CLS_TOPIC_ID=... CLS_SECRET_ID=... CLS_SECRET_KEY=...\n"
+                                + "CLS_TOPIC_ID=... CLS_API_KEY=...\n"
+                                + "       (or CLS_SECRET_ID=... CLS_SECRET_KEY=... instead of CLS_API_KEY)\n"
                                 + "    2. A .env file (./.env or ~/.agentobs-agentscope/config.env)\n"
                                 + "    3. Builder args: ClsConfig.builder().endpoint(...)"
-                                + ".topicId(...).secretId(...).secretKey(...).build()");
+                                + ".topicId(...).apiKey(...).build()");
             }
 
             boolean resolvedCaptureFormatCalls = false;
@@ -380,8 +432,9 @@ public final class ClsConfig {
                         raw.equals("1") || raw.equals("true") || raw.equals("yes");
             }
 
-            return new ClsConfig(resolvedEndpoint, resolvedTopicId, resolvedSecretId,
-                    resolvedSecretKey, resolvedServiceName, resolvedSource, resolvedBatchSize,
+            return new ClsConfig(resolvedEndpoint, resolvedTopicId, resolvedApiKey,
+                    resolvedSecretId, resolvedSecretKey, resolvedServiceName, resolvedSource,
+                    resolvedBatchSize,
                     resolvedDebug, resolvedCaptureFrameworkCalls,
                     resolvedPropagateAcrossSchedulers, resolvedCaptureFormatCalls);
         }
@@ -403,6 +456,15 @@ public final class ClsConfig {
             return fromFile;
         }
         return defaultValue;
+    }
+
+    /**
+     * An API Key travels verbatim in a header, so whitespace or control characters
+     * would make the request fail with the key echoed back in the error.
+     */
+    private static boolean isValidApiKey(String apiKey) {
+        return apiKey.codePoints()
+                .noneMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c));
     }
 
     private static String normalizeEndpoint(String endpoint) {

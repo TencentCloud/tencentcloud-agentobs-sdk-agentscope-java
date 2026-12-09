@@ -198,8 +198,10 @@ Provide credentials via env vars, a `.env` file (`./.env` or
 ```bash
 export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
 export CLS_TOPIC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-export CLS_SECRET_ID=AKID...
-export CLS_SECRET_KEY=...
+export CLS_API_KEY=...            # recommended; takes precedence over the secret pair
+# or instead of an API Key:
+# export CLS_SECRET_ID=AKID...
+# export CLS_SECRET_KEY=...
 # optional
 export CLS_SERVICE_NAME=my-agent-app
 export CLS_DEBUG=true
@@ -214,8 +216,9 @@ Existing environment variables are never overridden by the `.env` file.
 |---|---|:---:|---|---|
 | `CLS_ENDPOINT` | `.endpoint(String)` | ✅ | — | CLS region host, e.g. `ap-guangzhou.cls.tencentcs.com`. A bare host is auto-prefixed with `https://`; `/v1/traces` is appended automatically. |
 | `CLS_TOPIC_ID` | `.topicId(String)` | ✅ | — | CLS trace topic id; sent as the `topic_id` HTTP header. |
-| `CLS_SECRET_ID` | `.secretId(String)` | ✅ | — | Tencent Cloud SecretId; combined into the HTTP Basic `Authorization` header. |
-| `CLS_SECRET_KEY` | `.secretKey(String)` | ✅ | — | Tencent Cloud SecretKey; combined into the HTTP Basic `Authorization` header. |
+| `CLS_API_KEY` | `.apiKey(String)` | ✅¹ | — | CLS API Key; sent as the `x-cls-apikey` header. Takes precedence — when set, `SecretId`/`SecretKey` are ignored and no `Authorization` header is sent. |
+| `CLS_SECRET_ID` | `.secretId(String)` | ✅¹ | — | Tencent Cloud SecretId; combined into the HTTP Basic `Authorization` header. |
+| `CLS_SECRET_KEY` | `.secretKey(String)` | ✅¹ | — | Tencent Cloud SecretKey; combined into the HTTP Basic `Authorization` header. |
 | `CLS_SERVICE_NAME` | `.serviceName(String)` | | `agentscope-app` | OTel `service.name` resource attribute. |
 | `CLS_SOURCE` | `.source(String)` | | local IP (auto-detected) | Source tag for the spans; falls back to the machine's local IP, then `127.0.0.1`. |
 | `CLS_BATCH_SIZE` | `.batchSize(Integer)` | | `32` | Max spans per export batch. Clamped to `[1, 1000]`. |
@@ -223,6 +226,8 @@ Existing environment variables are never overridden by the `.env` file.
 | `CLS_CAPTURE_FRAMEWORK_CALLS` | `.captureFrameworkModelCalls(Boolean)` | | `true` | Trace model calls that bypass the middleware chain (memory flush / summarisation). Off values: `0` / `false` / `no`. |
 | `CLS_PROPAGATE_ACROSS_SCHEDULERS` | `.propagateAcrossSchedulers(Boolean)` | | `true` | Carry turn context across Reactor `Scheduler` hops, so a detached post-turn memory call is attributed to its turn. Installs a process-wide `Schedulers.onScheduleHook`; turn off to leave the shared Schedulers untouched — such calls are then still traced, just uncorrelated. Off values: `0` / `false` / `no`. |
 | `CLS_CAPTURE_FORMAT_CALLS` | `.captureFormatCalls(Boolean)` | | `false` | Add a `format` span per prompt-formatting call. **Off by default**: a formatter runs on every model call, so this roughly doubles a turn's span count while recording a re-encoding of messages already on the sibling `chat` span. Turn it on to debug provider-specific prompt assembly. On values: `1` / `true` / `yes`. |
+
+¹ Either `CLS_API_KEY`, or both `CLS_SECRET_ID` and `CLS_SECRET_KEY`.
 
 If any **required** field is missing, `build()` throws `IllegalStateException` listing
 exactly which ones are absent.
@@ -244,8 +249,7 @@ ClsObservability obs = ClsObservability.install();
 ClsConfig config = ClsConfig.builder()
         .endpoint("ap-guangzhou.cls.tencentcs.com")
         .topicId("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
-        .secretId(System.getenv("CLS_SECRET_ID"))    // keep secrets out of source
-        .secretKey(System.getenv("CLS_SECRET_KEY"))
+        .apiKey(System.getenv("CLS_API_KEY"))        // keep secrets out of source
         .serviceName("my-agent-app")                 // optional
         .batchSize(64)                               // optional, default 32
         .debug(true)                                 // optional, default false
@@ -255,12 +259,12 @@ ClsObservability obs = ClsObservability.install(config);
 // (c) partial builder — set only what you want to override;
 //     any field left unset is still resolved from env vars / .env by build()
 ClsConfig merged = ClsConfig.builder()
-        .serviceName("my-agent-app")   // endpoint/topicId/secretId/secretKey come from env/.env
+        .serviceName("my-agent-app")   // endpoint/topicId/apiKey (or secretId/secretKey) come from env/.env
         .build();
 ClsObservability obs = ClsObservability.install(merged);
 ```
 
-> **Never hard-code SecretId / SecretKey in source.** Read them from env vars (as above)
+> **Never hard-code the API Key or SecretId / SecretKey in source.** Read them from env vars (as above)
 > or a `.env` file that is git-ignored.
 
 Then attach the middleware to your agent:

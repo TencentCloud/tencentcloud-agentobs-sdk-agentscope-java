@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] — 2026-12-09
+
+CLS now accepts API Key authentication on its OTLP endpoints (the `x-cls-apikey` header). This
+release adds it, so a deployment can authenticate with a single revocable key instead of a
+SecretId/SecretKey pair.
+
+| Area | What changed |
+|---|---|
+| Auth | New `CLS_API_KEY` / `.apiKey(String)`. When set the exporter sends `x-cls-apikey` and no `Authorization` header; `SecretId`/`SecretKey` are then ignored |
+| Safety | A key containing whitespace or control characters is rejected at `build()` time, without echoing the key, instead of silently falling back to the secret pair; an `http://` endpoint logs a plaintext warning when an API Key is in use |
+| Compatibility | No change when no API Key is set: the HTTP Basic path is byte-for-byte what it was |
+
+### Added
+
+- **API Key authentication.** `ClsConfig.builder().apiKey("...")`, the `CLS_API_KEY` environment
+  variable, or `CLS_API_KEY=` in the `.env` file. Resolution follows the existing priority
+  (builder args → env vars → `.env`). Precedence is **API Key > SecretId + SecretKey**: when a key
+  is configured the exporter sends the `x-cls-apikey` header and omits `Authorization`.
+- A malformed key — containing whitespace or control characters, which would fail the request
+  with the key echoed back — fails `build()` with `CLS_API_KEY must not contain whitespace or
+  control characters`. It does not fall back to the secret pair.
+
+### Verification
+
+- `ClsApiKeyTest` (6 cases): key alone suffices and wins over the secret pair; trimming; the
+  key is absent from the config representation; a malformed key is rejected without being echoed;
+  the missing-field message names `CLS_API_KEY`; and the request actually sent to a local HTTP
+  server carries `x-cls-apikey` + `topic_id` and no `Authorization`.
+- End-to-end against live CLS with the published artifact: a span exported with an API Key is
+  read back from the topic by its marker, and the key appears in no log line.
+
 ## [0.0.5] — 2026-10-22
 
 Closes the two gaps that made a CLS trace less useful than a lower-level probe's: model calls the

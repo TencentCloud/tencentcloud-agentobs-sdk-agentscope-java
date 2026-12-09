@@ -185,8 +185,10 @@ session 并发在途时，SDK 会**主动放弃归属**：把某个租户的记�
 ```bash
 export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
 export CLS_TOPIC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-export CLS_SECRET_ID=AKID...
-export CLS_SECRET_KEY=...
+export CLS_API_KEY=...            # 推荐；优先级高于 SecretId/SecretKey
+# 或改用密钥对（与 API Key 二选一）：
+# export CLS_SECRET_ID=AKID...
+# export CLS_SECRET_KEY=...
 # 可选
 export CLS_SERVICE_NAME=my-agent-app
 export CLS_DEBUG=true
@@ -201,8 +203,9 @@ export CLS_DEBUG=true
 |---|---|:---:|---|---|
 | `CLS_ENDPOINT` | `.endpoint(String)` | ✅ | — | CLS 地域域名，如 `ap-guangzhou.cls.tencentcs.com`。裸域名会自动补 `https://`，并自动追加 `/v1/traces`。 |
 | `CLS_TOPIC_ID` | `.topicId(String)` | ✅ | — | CLS trace 主题 id；作为 `topic_id` HTTP 请求头发送。 |
-| `CLS_SECRET_ID` | `.secretId(String)` | ✅ | — | 腾讯云 SecretId；组合进 HTTP Basic `Authorization` 请求头。 |
-| `CLS_SECRET_KEY` | `.secretKey(String)` | ✅ | — | 腾讯云 SecretKey；组合进 HTTP Basic `Authorization` 请求头。 |
+| `CLS_API_KEY` | `.apiKey(String)` | ✅¹ | — | CLS API Key；作为 `x-cls-apikey` 请求头发送。配置后优先使用，忽略 SecretId/SecretKey，不再发送 `Authorization` 头。 |
+| `CLS_SECRET_ID` | `.secretId(String)` | ✅¹ | — | 腾讯云 SecretId；组合进 HTTP Basic `Authorization` 请求头。 |
+| `CLS_SECRET_KEY` | `.secretKey(String)` | ✅¹ | — | 腾讯云 SecretKey；组合进 HTTP Basic `Authorization` 请求头。 |
 | `CLS_SERVICE_NAME` | `.serviceName(String)` | | `agentscope-app` | OTel `service.name` 资源属性。 |
 | `CLS_SOURCE` | `.source(String)` | | 本机 IP（自动探测） | span 的来源标记；探测失败时回退为本机 IP，再回退 `127.0.0.1`。 |
 | `CLS_BATCH_SIZE` | `.batchSize(Integer)` | | `32` | 单个导出批次的最大 span 数，限制在 `[1, 1000]`。 |
@@ -210,6 +213,8 @@ export CLS_DEBUG=true
 | `CLS_CAPTURE_FRAMEWORK_CALLS` | `.captureFrameworkModelCalls(Boolean)` | | `true` | 是否采集绕过中间件链的框架内部模型调用（记忆 / 历史摘要）。关闭取值：`0` / `false` / `no`。 |
 | `CLS_PROPAGATE_ACROSS_SCHEDULERS` | `.propagateAcrossSchedulers(Boolean)` | | `true` | 是否跨 Reactor `Scheduler` 传递 turn 上下文，使 turn 结束后游离派发的记忆调用仍能归属到对应 turn。会安装一个进程级 `Schedulers.onScheduleHook`；关闭则不触碰共享 Scheduler，此时这类调用仍被采集、但不做关联。关闭取值：`0` / `false` / `no`。 |
 | `CLS_CAPTURE_FORMAT_CALLS` | `.captureFormatCalls(Boolean)` | | `false` | 是否为每次提示词格式化生成一个 `format` span。**默认关闭**：formatter 在每次模型调用时都会执行，开启后一个 turn 的 span 数量大约翻倍，而它记录的是兄弟 `chat` span 上已有消息的再编码。排查 provider 特定的提示词拼装问题时再打开。开启取值：`1` / `true` / `yes`。 |
+
+¹ 配置 `CLS_API_KEY`，或同时配置 `CLS_SECRET_ID` 与 `CLS_SECRET_KEY`，二者其一即可。
 
 若任一**必填**字段缺失，`build()` 会抛 `IllegalStateException`，并明确列出缺哪些。
 
@@ -230,8 +235,7 @@ ClsObservability obs = ClsObservability.install();
 ClsConfig config = ClsConfig.builder()
         .endpoint("ap-guangzhou.cls.tencentcs.com")
         .topicId("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
-        .secretId(System.getenv("CLS_SECRET_ID"))    // 切勿把密钥写进源码
-        .secretKey(System.getenv("CLS_SECRET_KEY"))
+        .apiKey(System.getenv("CLS_API_KEY"))        // 切勿把密钥写进源码
         .serviceName("my-agent-app")                 // 可选
         .batchSize(64)                               // 可选，默认 32
         .debug(true)                                 // 可选，默认 false
@@ -241,12 +245,12 @@ ClsObservability obs = ClsObservability.install(config);
 // (c) 部分覆盖 —— 只设置想覆盖的字段；
 //     未设置的字段 build() 仍会从环境变量 / .env 解析
 ClsConfig merged = ClsConfig.builder()
-        .serviceName("my-agent-app")   // endpoint/topicId/secretId/secretKey 来自 env/.env
+        .serviceName("my-agent-app")   // endpoint/topicId/apiKey（或 secretId/secretKey）来自 env/.env
         .build();
 ClsObservability obs = ClsObservability.install(merged);
 ```
 
-> **切勿在源码中硬编码 SecretId / SecretKey。** 请从环境变量（如上）
+> **切勿在源码中硬编码 API Key 或 SecretId / SecretKey。** 请从环境变量（如上）
 > 或一个已被 git 忽略的 `.env` 文件读取。
 
 然后把中间件挂到你的 agent 上：
