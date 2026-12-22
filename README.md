@@ -138,8 +138,8 @@ Per the CLS GenAI spec a `chat` span lives under a `step`:
   reasoning has finished — otherwise post-turn memory work would be filed inside the last round.
 - **No probe displaced** — a previously registered tracer is kept as a delegate and keeps receiving
   every callback.
-- **Switchable** — `CLS_CAPTURE_FRAMEWORK_CALLS=false` turns the capture off entirely;
-  `CLS_PROPAGATE_ACROSS_SCHEDULERS=false` keeps capturing but installs no Scheduler hook, so
+- **Switchable** — `AGENTOBS_CAPTURE_FRAMEWORK_CALLS=false` turns the capture off entirely;
+  `AGENTOBS_PROPAGATE_ACROSS_SCHEDULERS=false` keeps capturing but installs no Scheduler hook, so
   detached calls are traced without turn correlation.
 - **Degrades safely** — if that entry point is unavailable in a future AgentScope, the SDK logs a
   warning and falls back to middleware-only tracing.
@@ -196,38 +196,44 @@ Provide credentials via env vars, a `.env` file (`./.env` or
 `~/.agentobs-agentscope/config.env`), or builder args:
 
 ```bash
-export CLS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
-export CLS_TOPIC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-export CLS_API_KEY=...            # recommended; takes precedence over the secret pair
+export AGENTOBS_ENDPOINT=ap-guangzhou.cls.tencentcs.com
+export AGENTOBS_TOPIC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+export AGENTOBS_API_KEY=...       # recommended; takes precedence over the secret pair
 # or instead of an API Key:
-# export CLS_SECRET_ID=AKID...
-# export CLS_SECRET_KEY=...
+# export AGENTOBS_SECRET_ID=AKID...
+# export AGENTOBS_SECRET_KEY=...
 # optional
-export CLS_SERVICE_NAME=my-agent-app
-export CLS_DEBUG=true
+export AGENTOBS_SERVICE_NAME=my-agent-app
+export AGENTOBS_DEBUG=true
 ```
+
+The legacy `CLS_*` variable names (`CLS_ENDPOINT`, `CLS_TOPIC_ID`, `CLS_API_KEY`, …) are still
+accepted as fallbacks, so existing setups keep working. A blank `AGENTOBS_*` value falls back to
+its legacy name; when both are set to different values, `AGENTOBS_*` wins and a warning naming
+only the variables is logged once.
 
 #### Configuration parameters
 
-Resolution priority (highest first): **builder args → environment variables → `.env` file**.
-Existing environment variables are never overridden by the `.env` file.
+Resolution priority (highest first): **builder args → environment variables → `.env` file**
+(within each source `AGENTOBS_*` wins over its legacy `CLS_*` alias). Existing environment
+variables are never overridden by the `.env` file.
 
 | Env var | Builder method | Required | Default | Description |
 |---|---|:---:|---|---|
-| `CLS_ENDPOINT` | `.endpoint(String)` | ✅ | — | CLS region host, e.g. `ap-guangzhou.cls.tencentcs.com`. A bare host is auto-prefixed with `https://`; `/v1/traces` is appended automatically. |
-| `CLS_TOPIC_ID` | `.topicId(String)` | ✅ | — | CLS trace topic id; sent as the `topic_id` HTTP header. |
-| `CLS_API_KEY` | `.apiKey(String)` | ✅¹ | — | CLS API Key; sent as the `x-cls-apikey` header. Takes precedence — when set, `SecretId`/`SecretKey` are ignored and no `Authorization` header is sent. |
-| `CLS_SECRET_ID` | `.secretId(String)` | ✅¹ | — | Tencent Cloud SecretId; combined into the HTTP Basic `Authorization` header. |
-| `CLS_SECRET_KEY` | `.secretKey(String)` | ✅¹ | — | Tencent Cloud SecretKey; combined into the HTTP Basic `Authorization` header. |
-| `CLS_SERVICE_NAME` | `.serviceName(String)` | | `agentscope-app` | OTel `service.name` resource attribute. |
-| `CLS_SOURCE` | `.source(String)` | | local IP (auto-detected) | Source tag for the spans; falls back to the machine's local IP, then `127.0.0.1`. |
-| `CLS_BATCH_SIZE` | `.batchSize(Integer)` | | `32` | Max spans per export batch. Clamped to `[1, 1000]`. |
-| `CLS_DEBUG` | `.debug(Boolean)` | | `false` | Verbose logging. Truthy env values: `1` / `true` / `yes`. |
-| `CLS_CAPTURE_FRAMEWORK_CALLS` | `.captureFrameworkModelCalls(Boolean)` | | `true` | Trace model calls that bypass the middleware chain (memory flush / summarisation). Off values: `0` / `false` / `no`. |
-| `CLS_PROPAGATE_ACROSS_SCHEDULERS` | `.propagateAcrossSchedulers(Boolean)` | | `true` | Carry turn context across Reactor `Scheduler` hops, so a detached post-turn memory call is attributed to its turn. Installs a process-wide `Schedulers.onScheduleHook`; turn off to leave the shared Schedulers untouched — such calls are then still traced, just uncorrelated. Off values: `0` / `false` / `no`. |
-| `CLS_CAPTURE_FORMAT_CALLS` | `.captureFormatCalls(Boolean)` | | `false` | Add a `format` span per prompt-formatting call. **Off by default**: a formatter runs on every model call, so this roughly doubles a turn's span count while recording a re-encoding of messages already on the sibling `chat` span. Turn it on to debug provider-specific prompt assembly. On values: `1` / `true` / `yes`. |
+| `AGENTOBS_ENDPOINT` (legacy `CLS_ENDPOINT`) | `.endpoint(String)` | ✅ | — | CLS region host, e.g. `ap-guangzhou.cls.tencentcs.com`. A bare host is auto-prefixed with `https://`; `/v1/traces` is appended automatically. |
+| `AGENTOBS_TOPIC_ID` (legacy `CLS_TOPIC_ID`) | `.topicId(String)` | ✅ | — | CLS trace topic id; sent as the `topic_id` HTTP header. |
+| `AGENTOBS_API_KEY` (legacy `CLS_API_KEY`) | `.apiKey(String)` | ✅¹ | — | CLS API Key; sent as the `x-cls-apikey` header. Takes precedence — when set, `SecretId`/`SecretKey` are ignored and no `Authorization` header is sent. |
+| `AGENTOBS_SECRET_ID` (legacy `CLS_SECRET_ID`) | `.secretId(String)` | ✅¹ | — | Tencent Cloud SecretId; combined into the HTTP Basic `Authorization` header. |
+| `AGENTOBS_SECRET_KEY` (legacy `CLS_SECRET_KEY`) | `.secretKey(String)` | ✅¹ | — | Tencent Cloud SecretKey; combined into the HTTP Basic `Authorization` header. |
+| `AGENTOBS_SERVICE_NAME` (legacy `CLS_SERVICE_NAME`) | `.serviceName(String)` | | `agentscope-app` | OTel `service.name` resource attribute. |
+| `AGENTOBS_SOURCE` (legacy `CLS_SOURCE`) | `.source(String)` | | local IP (auto-detected) | Source tag for the spans; falls back to the machine's local IP, then `127.0.0.1`. |
+| `AGENTOBS_BATCH_SIZE` (legacy `CLS_BATCH_SIZE`) | `.batchSize(Integer)` | | `32` | Max spans per export batch. Clamped to `[1, 1000]`. |
+| `AGENTOBS_DEBUG` (legacy `CLS_DEBUG`) | `.debug(Boolean)` | | `false` | Verbose logging. Truthy env values: `1` / `true` / `yes`. |
+| `AGENTOBS_CAPTURE_FRAMEWORK_CALLS` (legacy `CLS_CAPTURE_FRAMEWORK_CALLS`) | `.captureFrameworkModelCalls(Boolean)` | | `true` | Trace model calls that bypass the middleware chain (memory flush / summarisation). Off values: `0` / `false` / `no`. |
+| `AGENTOBS_PROPAGATE_ACROSS_SCHEDULERS` (legacy `CLS_PROPAGATE_ACROSS_SCHEDULERS`) | `.propagateAcrossSchedulers(Boolean)` | | `true` | Carry turn context across Reactor `Scheduler` hops, so a detached post-turn memory call is attributed to its turn. Installs a process-wide `Schedulers.onScheduleHook`; turn off to leave the shared Schedulers untouched — such calls are then still traced, just uncorrelated. Off values: `0` / `false` / `no`. |
+| `AGENTOBS_CAPTURE_FORMAT_CALLS` (legacy `CLS_CAPTURE_FORMAT_CALLS`) | `.captureFormatCalls(Boolean)` | | `false` | Add a `format` span per prompt-formatting call. **Off by default**: a formatter runs on every model call, so this roughly doubles a turn's span count while recording a re-encoding of messages already on the sibling `chat` span. Turn it on to debug provider-specific prompt assembly. On values: `1` / `true` / `yes`. |
 
-¹ Either `CLS_API_KEY`, or both `CLS_SECRET_ID` and `CLS_SECRET_KEY`.
+¹ Either `AGENTOBS_API_KEY`, or both `AGENTOBS_SECRET_ID` and `AGENTOBS_SECRET_KEY`.
 
 If any **required** field is missing, `build()` throws `IllegalStateException` listing
 exactly which ones are absent.
@@ -249,7 +255,7 @@ ClsObservability obs = ClsObservability.install();
 ClsConfig config = ClsConfig.builder()
         .endpoint("ap-guangzhou.cls.tencentcs.com")
         .topicId("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
-        .apiKey(System.getenv("CLS_API_KEY"))        // keep secrets out of source
+        .apiKey(System.getenv("AGENTOBS_API_KEY"))    // keep secrets out of source
         .serviceName("my-agent-app")                 // optional
         .batchSize(64)                               // optional, default 32
         .debug(true)                                 // optional, default false
@@ -358,7 +364,7 @@ coexist in physical isolation.
 # offline (no credentials)
 mvn -q exec:java -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.LoggingTracingExample"
 
-# live upload (needs CLS_* config; add -Dexec.classpathScope=test for examples needing AgentScope at runtime)
+# live upload (needs AGENTOBS_* or legacy CLS_* config; add -Dexec.classpathScope=test for examples needing AgentScope at runtime)
 mvn -q exec:java -Dexec.classpathScope=test \
   -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.RealAgentScopeExample"
 ```

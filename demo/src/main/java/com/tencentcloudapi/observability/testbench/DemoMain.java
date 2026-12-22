@@ -359,7 +359,7 @@ public final class DemoMain {
         System.out.println("                 gen_ai.model.call.origin=framework — one from");
         System.out.println("                 inside the turn, one fired after it finished and");
         System.out.println("                 recovered onto the same trace via the session index.");
-        System.out.println("       Tip: run with CLS_TRACE_DEBUG=1 to print span linkage here.");
+        System.out.println("       Tip: run with AGENTOBS_TRACE_DEBUG=1 (legacy CLS_TRACE_DEBUG) to print span linkage here.");
         System.out.println("================================================================");
     }
 

@@ -1560,8 +1560,17 @@ public final class ClsTracingMiddleware implements MiddlewareBase {
     }
 
     /** Set to a non-empty value to print span linkage to stdout for verifying the trace tree. */
-    private static final boolean TRACE_DEBUG =
-            System.getenv("CLS_TRACE_DEBUG") != null && !System.getenv("CLS_TRACE_DEBUG").isEmpty();
+    private static final boolean TRACE_DEBUG = traceDebugEnabled();
+
+    /** AGENTOBS_TRACE_DEBUG preferred, legacy CLS_TRACE_DEBUG still accepted. */
+    private static boolean traceDebugEnabled() {
+        String primary = System.getenv(ClsConfig.ENV_AGENTOBS_TRACE_DEBUG);
+        if (primary != null && !primary.trim().isEmpty()) {
+            return true;
+        }
+        String legacy = System.getenv(ClsConfig.ENV_TRACE_DEBUG);
+        return legacy != null && !legacy.trim().isEmpty();
+    }
 
     static void debugSpan(String label, Span span, Context parent) {
         if (!TRACE_DEBUG) {

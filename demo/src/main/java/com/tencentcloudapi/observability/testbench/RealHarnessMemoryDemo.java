@@ -48,7 +48,7 @@ import java.util.Map;
  * Reactor Context 仍然可见。反序则记忆调用落在 turn 之后，要靠 session 索引兜底。本 demo
  * 跑的是前者（也是推荐装法）。
  *
- * <p>运行（默认发往 .env 配置的真实 CLS；要本地看树就把 CLS_ENDPOINT 指向 otlp_receiver.py）：
+ * <p>运行（默认发往 .env 配置的真实 CLS；要本地看树就把 AGENTOBS_ENDPOINT 指向 otlp_receiver.py）：
  * <pre>{@code
  * java -cp demo/target/demo-shaded.jar \
  *   com.tencentcloudapi.observability.testbench.RealHarnessMemoryDemo
