@@ -364,7 +364,7 @@ coexist in physical isolation.
 # offline (no credentials)
 mvn -q exec:java -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.LoggingTracingExample"
 
-# live upload (needs CLS_* config; add -Dexec.classpathScope=test for examples needing AgentScope at runtime)
+# live upload (needs AGENTOBS_* or legacy CLS_* config; add -Dexec.classpathScope=test for examples needing AgentScope at runtime)
 mvn -q exec:java -Dexec.classpathScope=test \
   -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.RealAgentScopeExample"
 ```

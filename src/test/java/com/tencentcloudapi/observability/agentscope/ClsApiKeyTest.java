@@ -8,14 +8,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import io.agentscope.core.tracing.TracerRegistry;
 import io.opentelemetry.api.trace.Span;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import reactor.core.scheduler.Schedulers;
 
 /** API Key authentication: precedence, validation and the headers actually sent. */
+@SuppressWarnings("removal")
 class ClsApiKeyTest {
 
     private static final String API_KEY = "test-api-key-value";
@@ -95,10 +98,15 @@ class ClsApiKeyTest {
                     .secretKey("key")
                     .build();
             ClsObservability obs = ClsObservability.install(config);
-            Span span = obs.tracer().spanBuilder("apikey-test").startSpan();
-            span.end();
-            obs.flush();
-            obs.shutdown();
+            try {
+                Span span = obs.tracer().spanBuilder("apikey-test").startSpan();
+                span.end();
+                obs.flush();
+            } finally {
+                obs.shutdown();
+                Schedulers.resetOnScheduleHooks();
+                TracerRegistry.resetToNoop();
+            }
         } finally {
             server.stop(0);
         }

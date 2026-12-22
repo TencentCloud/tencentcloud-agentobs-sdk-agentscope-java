@@ -345,7 +345,7 @@ Aliyun agent 的字节码匹配器（只匹配 `io.opentelemetry.*`）**根本�
 # 离线（无需凭证）
 mvn -q exec:java -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.LoggingTracingExample"
 
-# 真实上传（需 CLS_* 配置；运行期需要 AgentScope 的示例请加 -Dexec.classpathScope=test）
+# 真实上传（需 AGENTOBS_* 或旧名 CLS_* 配置；运行期需要 AgentScope 的示例请加 -Dexec.classpathScope=test）
 mvn -q exec:java -Dexec.classpathScope=test \
   -Dexec.mainClass="com.tencentcloudapi.observability.agentscope.example.RealAgentScopeExample"
 ```

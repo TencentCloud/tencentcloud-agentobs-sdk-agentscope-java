@@ -11,7 +11,7 @@
 #          http://arms-apm-cn-shanghai.oss-cn-shanghai.aliyuncs.com/aliyun-java-agent.jar
 #   2. 本地安装 SDK: mvn clean install -DskipTests -Dgpg.skip=true
 #   3. 构建 demo:    mvn -f demo/pom.xml clean package -DskipTests
-#   4. 配置 .env 的 CLS_* 凭证
+#   4. 配置 .env 的 AGENTOBS_*（或旧名 CLS_*）凭证
 #
 # 预期：日志里 "GlobalOpenTelemetry = ApplicationOpenTelemetry127"（阿里 agent 已占全局），
 #       业务链路跑完，无 OTLP 错误；CLS 侧按 sessionId 可查到完整 7-span 单 trace。

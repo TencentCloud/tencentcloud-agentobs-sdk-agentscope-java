@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +47,7 @@ public final class ClsConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClsConfig.class);
     private static final Set<String> ENV_CONFLICT_WARNED = ConcurrentHashMap.newKeySet();
+    static volatile Consumer<String> envConflictWarningSinkForTest;
 
     /**
      * Preferred environment variable names. Fall back to the legacy
@@ -406,7 +408,7 @@ public final class ClsConfig {
                 resolvedDebug = debug;
             } else {
                 String raw = resolve(null, ENV_AGENTOBS_DEBUG, ENV_DEBUG,
-                        processEnv, envFile, "").toLowerCase();
+                        processEnv, envFile, "").trim().toLowerCase();
                 resolvedDebug = raw.equals("1") || raw.equals("true") || raw.equals("yes");
             }
 
@@ -415,7 +417,7 @@ public final class ClsConfig {
                 resolvedCaptureFrameworkCalls = captureFrameworkModelCalls;
             } else {
                 String raw = resolve(null, ENV_AGENTOBS_CAPTURE_FRAMEWORK_CALLS,
-                        ENV_CAPTURE_FRAMEWORK_CALLS, processEnv, envFile, "").toLowerCase();
+                        ENV_CAPTURE_FRAMEWORK_CALLS, processEnv, envFile, "").trim().toLowerCase();
                 if (!raw.isEmpty()) {
                     resolvedCaptureFrameworkCalls =
                             !(raw.equals("0") || raw.equals("false") || raw.equals("no"));
@@ -428,7 +430,7 @@ public final class ClsConfig {
             } else {
                 String raw = resolve(null, ENV_AGENTOBS_PROPAGATE_ACROSS_SCHEDULERS,
                         ENV_PROPAGATE_ACROSS_SCHEDULERS, processEnv, envFile, "")
-                        .toLowerCase();
+                        .trim().toLowerCase();
                 if (!raw.isEmpty()) {
                     resolvedPropagateAcrossSchedulers =
                             !(raw.equals("0") || raw.equals("false") || raw.equals("no"));
@@ -482,7 +484,7 @@ public final class ClsConfig {
                 resolvedCaptureFormatCalls = captureFormatCalls;
             } else {
                 String raw = resolve(null, ENV_AGENTOBS_CAPTURE_FORMAT_CALLS,
-                        ENV_CAPTURE_FORMAT_CALLS, processEnv, envFile, "").toLowerCase();
+                        ENV_CAPTURE_FORMAT_CALLS, processEnv, envFile, "").trim().toLowerCase();
                 resolvedCaptureFormatCalls =
                         raw.equals("1") || raw.equals("true") || raw.equals("yes");
             }
@@ -514,41 +516,46 @@ public final class ClsConfig {
         }
         String envPrimary = processEnv.get(primaryKey);
         String envLegacy = processEnv.get(legacyKey);
-        if (isSetPrimary(envPrimary)) {
+        if (isSet(envPrimary)) {
             warnOnEnvConflict(primaryKey, legacyKey, envPrimary, envLegacy);
             return envPrimary;
         }
-        if (isSetLegacy(envLegacy)) {
+        if (isSet(envLegacy)) {
             return envLegacy;
         }
         String filePrimary = envFile.get(primaryKey);
         String fileLegacy = envFile.get(legacyKey);
-        if (isSetPrimary(filePrimary)) {
+        if (isSet(filePrimary)) {
             warnOnEnvConflict(primaryKey, legacyKey, filePrimary, fileLegacy);
             return filePrimary;
         }
-        if (isSetLegacy(fileLegacy)) {
+        if (isSet(fileLegacy)) {
             return fileLegacy;
         }
         return defaultValue;
     }
 
-    private static boolean isSetPrimary(String value) {
+    private static boolean isSet(String value) {
         return value != null && !value.trim().isEmpty();
     }
 
-    private static boolean isSetLegacy(String value) {
-        return value != null && !value.isEmpty();
+    static void resetEnvConflictWarningsForTest() {
+        ENV_CONFLICT_WARNED.clear();
     }
 
     private static void warnOnEnvConflict(String primaryKey, String legacyKey,
                                           String primaryValue, String legacyValue) {
-        if (!isSetLegacy(legacyValue) || primaryValue.trim().equals(legacyValue.trim())) {
+        if (!isSet(legacyValue) || primaryValue.trim().equals(legacyValue.trim())) {
             return;
         }
         if (ENV_CONFLICT_WARNED.add(primaryKey)) {
-            LOG.warn("both {} and {} are set with different values, using {}",
-                    primaryKey, legacyKey, primaryKey);
+            String message = "both " + primaryKey + " and " + legacyKey
+                    + " are set with different values, using " + primaryKey;
+            LOG.warn(message);
+            Consumer<String> sink = envConflictWarningSinkForTest;
+            if (sink != null) {
+                sink.accept(message);
+            }
         }
     }
 

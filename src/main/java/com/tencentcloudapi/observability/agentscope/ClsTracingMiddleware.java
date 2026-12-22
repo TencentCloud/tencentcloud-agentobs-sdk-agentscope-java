@@ -1569,7 +1569,7 @@ public final class ClsTracingMiddleware implements MiddlewareBase {
             return true;
         }
         String legacy = System.getenv(ClsConfig.ENV_TRACE_DEBUG);
-        return legacy != null && !legacy.isEmpty();
+        return legacy != null && !legacy.trim().isEmpty();
     }
 
     static void debugSpan(String label, Span span, Context parent) {
