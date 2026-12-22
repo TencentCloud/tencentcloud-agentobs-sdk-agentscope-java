@@ -28,8 +28,9 @@ import java.util.Map;
  * All spans carry {@code sessionID}/{@code userID} from {@link RuntimeContext} plus GenAI attributes,
  * then are flushed to CLS.
  *
- * <p>Required CLS config (env vars or {@code ./.env}): {@code CLS_ENDPOINT}, {@code CLS_TOPIC_ID},
- * {@code CLS_SECRET_ID}, {@code CLS_SECRET_KEY}.
+ * <p>Required CLS config (env vars or {@code ./.env}; legacy {@code CLS_*} names are still
+ * accepted): {@code AGENTOBS_ENDPOINT}, {@code AGENTOBS_TOPIC_ID}, {@code AGENTOBS_SECRET_ID},
+ * {@code AGENTOBS_SECRET_KEY}.
  *
  * <pre>{@code
  * mvn -q exec:java \
@@ -52,7 +53,7 @@ public final class RealAgentScopeExample {
     }
 
     public static void main(String[] args) {
-        // 1) Install the real CLS OTLP pipeline (reads CLS_* from env / .env).
+        // 1) Install the real CLS OTLP pipeline (reads AGENTOBS_* / legacy CLS_* from env / .env).
         ClsObservability obs = ClsObservability.install();
         MiddlewareBase tracing = (MiddlewareBase) obs.newTracingMiddleware();
 

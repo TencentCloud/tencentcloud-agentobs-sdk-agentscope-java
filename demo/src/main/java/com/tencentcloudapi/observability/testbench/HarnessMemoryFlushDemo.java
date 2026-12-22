@@ -68,7 +68,7 @@ import reactor.core.scheduler.Schedulers;
  * <p>运行方式（配合本仓库的 {@code scripts/otlp_receiver.py} 查看真实上报的 span 树）：
  * <pre>{@code
  * python3 scripts/otlp_receiver.py 14318 &
- * CLS_ENDPOINT=http://127.0.0.1:14318 CLS_TOPIC_ID=t CLS_SECRET_ID=x CLS_SECRET_KEY=y \
+ * AGENTOBS_ENDPOINT=http://127.0.0.1:14318 AGENTOBS_TOPIC_ID=t AGENTOBS_SECRET_ID=x AGENTOBS_SECRET_KEY=y \
  *   java -cp demo/target/demo-shaded.jar \
  *   com.tencentcloudapi.observability.testbench.HarnessMemoryFlushDemo
  * }</pre>

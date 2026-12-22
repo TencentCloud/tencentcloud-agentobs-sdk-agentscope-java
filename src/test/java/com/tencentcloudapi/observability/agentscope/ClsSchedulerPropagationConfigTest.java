@@ -45,7 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Covers {@code CLS_PROPAGATE_ACROSS_SCHEDULERS} / {@code .propagateAcrossSchedulers(Boolean)}.
+ * Covers {@code AGENTOBS_PROPAGATE_ACROSS_SCHEDULERS} (legacy
+ * {@code CLS_PROPAGATE_ACROSS_SCHEDULERS}) / {@code .propagateAcrossSchedulers(Boolean)}.
  *
  * <p>The switch exists because carrying turn context across a thread hop requires a
  * <b>process-wide</b> {@code Schedulers.onScheduleHook}: every task submitted to any Reactor

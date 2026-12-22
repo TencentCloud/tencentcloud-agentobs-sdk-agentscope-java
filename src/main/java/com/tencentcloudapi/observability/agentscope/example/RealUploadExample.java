@@ -29,13 +29,14 @@ import io.opentelemetry.context.Context;
  * conversion promotes them to first-class columns, and the ID chain follows
  * {@code session.id → turn.id ({sessionId}:t{N}) → step.id ({turnId}:s{N})}.
  *
- * <p><b>Required config</b> (env vars or {@code ./.env} — never hard-coded):
+ * <p><b>Required config</b> (env vars or {@code ./.env} — never hard-coded;
+ * legacy {@code CLS_*} names are still accepted):
  * <pre>
- *   CLS_ENDPOINT     e.g. ap-guangzhou.cls.tencentcs.com
- *   CLS_TOPIC_ID     the trace topic id
- *   CLS_SECRET_ID    Tencent Cloud SecretId
- *   CLS_SECRET_KEY   Tencent Cloud SecretKey
- *   CLS_SERVICE_NAME (optional) service.name, defaults to agentscope-app
+ *   AGENTOBS_ENDPOINT     e.g. ap-guangzhou.cls.tencentcs.com
+ *   AGENTOBS_TOPIC_ID     the trace topic id
+ *   AGENTOBS_SECRET_ID    Tencent Cloud SecretId
+ *   AGENTOBS_SECRET_KEY   Tencent Cloud SecretKey
+ *   AGENTOBS_SERVICE_NAME (optional) service.name, defaults to agentscope-app
  * </pre>
  *
  * <p>Run:
@@ -50,7 +51,7 @@ public final class RealUploadExample {
     }
 
     public static void main(String[] args) {
-        // Resolves CLS_* from env / .env; throws with a clear message if anything is missing.
+        // Resolves AGENTOBS_* (legacy CLS_*) from env / .env; throws with a clear message if anything is missing.
         ClsObservability obs = ClsObservability.install();
         Tracer tracer = obs.tracer();
 

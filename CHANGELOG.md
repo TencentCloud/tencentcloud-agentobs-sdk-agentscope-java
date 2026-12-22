@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] — 2026-12-22
+
+### Added
+
+- **`AGENTOBS_*` environment variables.** Every setting now also accepts an `AGENTOBS_*` name, and
+  that name is the one documented everywhere: `AGENTOBS_ENDPOINT`, `AGENTOBS_TOPIC_ID`,
+  `AGENTOBS_API_KEY`, `AGENTOBS_SECRET_ID`, `AGENTOBS_SECRET_KEY`, `AGENTOBS_SERVICE_NAME`,
+  `AGENTOBS_SOURCE`, `AGENTOBS_BATCH_SIZE`, `AGENTOBS_DEBUG`, `AGENTOBS_CAPTURE_FRAMEWORK_CALLS`,
+  `AGENTOBS_PROPAGATE_ACROSS_SCHEDULERS`, `AGENTOBS_CAPTURE_FORMAT_CALLS` and the debug flag
+  `AGENTOBS_TRACE_DEBUG`.
+
+### Changed
+
+- **Precedence.** Within a source `AGENTOBS_*` wins over the legacy `CLS_*` alias
+  (`builder args > process env AGENTOBS_* > process env CLS_* > .env AGENTOBS_* > .env CLS_* >
+  default`). A blank `AGENTOBS_*` value falls back to the legacy name. When both names are set to
+  different values, `AGENTOBS_*` wins and a warning naming only the variables is logged once.
+- Missing-setting and malformed-API-key error messages now name the `AGENTOBS_*` variables.
+
+### Compatibility
+
+- The legacy `CLS_*` names (`CLS_ENDPOINT`, `CLS_TOPIC_ID`, `CLS_API_KEY`, `CLS_SECRET_ID`,
+  `CLS_SECRET_KEY`, `CLS_SERVICE_NAME`, `CLS_SOURCE`, `CLS_BATCH_SIZE`, `CLS_DEBUG`,
+  `CLS_CAPTURE_FRAMEWORK_CALLS`, `CLS_PROPAGATE_ACROSS_SCHEDULERS`, `CLS_CAPTURE_FORMAT_CALLS`,
+  `CLS_TRACE_DEBUG`) and the public `ENV_*` constants keep their original values; new
+  `ENV_AGENTOBS_*` constants point at the preferred names. No behaviour changes when only `CLS_*`
+  variables are used.
+
 ## [0.0.6] — 2026-12-09
 
 CLS now accepts API Key authentication on its OTLP endpoints (the `x-cls-apikey` header). This
